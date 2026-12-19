@@ -27,6 +27,54 @@ tags:
   - name: signals
     description: The names rising in AI this week.
 paths:
+  /api/signals/history:
+    get:
+      operationId: listSignalsHistory
+      tags: [signals]
+      summary: Weekly AI signals history for up to the last 12 weeks, newest first.
+      description: |
+        Returns up to the last 12 weekly signal snapshots, each as published
+        that week, newest first. Use `weeks` (1-12, default 12) to limit the
+        number of weeks returned.
+      parameters:
+        - name: weeks
+          in: query
+          description: Number of recent weeks to return, 1-12 (default 12). Invalid values return 400.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+            default: 12
+          example: 4
+      responses:
+        '400':
+          description: Invalid `weeks` query parameter.
+        '429':
+          description: Rate limit exceeded (180 requests a minute per client); retry after 60 seconds.
+        '200':
+          description: Recent weekly signals snapshots.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignalsHistory'
+              examples:
+                sample:
+                  summary: One weekly snapshot
+                  value:
+                    weeks:
+                      - asOf: '2026-12-14'
+                        stories: 605
+                        rising:
+                          - name: Nano Banana
+                            stage: rising
+                            stories: 9
+                            expected: 1.2
+                        mostCovered:
+                          - name: OpenAI
+                            stories: 42
+                    total: 1
+                    license: 'Data: github.com/Drix10/ai-resources (CC BY 4.0)'
+
   /api/health:
     get:
       operationId: getArchiveHealth
@@ -518,3 +566,59 @@ components:
           description: The categories this week's stories naming it appear in.
           items:
             type: string
+
+    SignalsHistory:
+      type: object
+      required: [weeks, total, license]
+      properties:
+        weeks:
+          type: array
+          description: Weekly signal snapshots, newest first.
+          items:
+            $ref: '#/components/schemas/WeeklySignals'
+        total:
+          type: integer
+          description: Total weekly snapshots available in the history.
+        license:
+          type: string
+          description: The attribution line to show with the data.
+    WeeklySignals:
+      type: object
+      required: [asOf, stories, rising, mostCovered]
+      properties:
+        asOf:
+          type: string
+          format: date
+          description: Last day of the week (YYYY-MM-DD).
+        stories:
+          type: integer
+          description: Stories counted in the week.
+        rising:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklyRisingName'
+        mostCovered:
+          type: array
+          items:
+            $ref: '#/components/schemas/WeeklyCoveredName'
+    WeeklyRisingName:
+      type: object
+      required: [name, stage, stories, expected]
+      properties:
+        name:
+          type: string
+        stage:
+          type: string
+          enum: [new, rising]
+        stories:
+          type: integer
+        expected:
+          type: number
+    WeeklyCoveredName:
+      type: object
+      required: [name, stories]
+      properties:
+        name:
+          type: string
+        stories:
+          type: integer
