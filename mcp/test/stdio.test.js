@@ -35,6 +35,6 @@ test('starts index.js over stdio and lists the registered tools', { timeout: 5_0
     'search_briefings',
     'timeline',
     'topic',
-    'trending',
+    'trending', 'weekly',
   ]);
 });

@@ -345,6 +345,46 @@ export function createServer({
     }),
   );
 
+server.registerTool(
+    'weekly',
+    {
+      title: 'Weekly AI signals history',
+      description: 'The last N weeks of AI signals (newest first): weekly story counts, rising names (with actual vs expected counts), and most covered names. Pass weeks (1-12, default 4).',
+      inputSchema: {
+        weeks: z.number().int().min(1).max(12).optional().describe('How many weeks to return (1-12, default 4)'),
+      },
+    },
+    guard(async ({ weeks = 4 }) => {
+      if (!Number.isInteger(weeks) || weeks < 1 || weeks > 12) {
+        return fail('weeks must be an integer between 1 and 12.');
+      }
+      const link = BLOB_BASE + 'signals/history.json';
+      const file = await rawFile('signals/history.json', link, 'weekly signals history');
+      if (file.error) return file.error;
+      let history;
+      try {
+        history = JSON.parse(file.body);
+      } catch {
+        return fail('unexpected signals/history.json response shape');
+      }
+      if (!Array.isArray(history)) return fail('unexpected signals/history.json response shape');
+      const slice = history.slice(0, weeks);
+      if (!slice.length) {
+        return text(`No weekly signals history yet.\nSource: ${link}\n${DATA_LINE}`);
+      }
+      const body = slice.map((w) => {
+        const rising = Array.isArray(w.rising) && w.rising.length
+          ? w.rising.map((r) => `${r.name} (${r.stories}, expected ${r.expected})`).join(', ')
+          : 'none';
+        const covered = Array.isArray(w.mostCovered) && w.mostCovered.length
+          ? w.mostCovered.map((m) => `${m.name} (${m.stories})`).join(', ')
+          : 'none';
+        return `Week to ${w.asOf}: ${w.stories} stories. Rising: ${rising}. Most covered: ${covered}.`;
+      }).join('\n');
+      return rawText({ ...file, body });
+    }),
+  );
+
   server.registerTool(
     'list_categories',
     {
